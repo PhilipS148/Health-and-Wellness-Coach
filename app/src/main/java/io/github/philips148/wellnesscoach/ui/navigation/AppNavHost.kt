@@ -356,6 +356,29 @@ fun AppNavHost(
 
                             onStepsClick = {
                                 navController.navigate(AppRoutes.STEPS)
+                            },
+
+                            onWorkoutsClick = {
+                                navController.navigate(AppRoutes.WORKOUTS)
+                            },
+
+                            onSleepClick = {
+                                navController.navigate(AppRoutes.SLEEP)
+                            },
+
+                            onCheckInClick = {
+                                navController.navigate(AppRoutes.CHECK_INS)
+                            },
+
+                            onEditGoalsClick = {
+                                navController.navigate(AppRoutes.GOAL_SETTINGS)
+                            },
+
+                            onProgressClick = {
+                                navigateToTopLevel(AppRoutes.PROGRESS)
+                            },
+                            onProfileClick = {
+                                navigateToTopLevel(AppRoutes.ACCOUNT_SETTINGS)
                             }
                         )
                     }

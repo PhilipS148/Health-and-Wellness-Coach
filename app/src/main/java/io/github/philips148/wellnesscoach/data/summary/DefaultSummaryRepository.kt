@@ -256,6 +256,32 @@ class DefaultSummaryRepository(
             it.durationMinutes ?: 0
         }
 
+        // Separate strength exercises from walking and running activities.
+        val strengthExercises = workouts.filter {
+            it.workoutType.equals("strength", ignoreCase = true)
+        }
+
+        val walkingRunning = workouts.filter {
+            it.workoutType == "walk" || it.workoutType == "run"
+        }
+
+        // Count all recorded strength training sets.
+        val strengthSetCount = strengthExercises.sumOf {
+            it.sets.size
+        }
+
+        // Calculate total recorded walking and running duration.
+        val walkingRunningMinutes = walkingRunning
+            .mapNotNull { it.durationMinutes }
+            .takeIf { it.isNotEmpty() }
+            ?.sum()
+
+        // Calculate total recorded walking and running distance.
+        val walkingRunningDistanceMiles = walkingRunning
+            .mapNotNull { it.distanceMiles }
+            .takeIf { it.isNotEmpty() }
+            ?.sum()
+
         val sleepHours =
             sleep
                 .takeIf { it.isNotEmpty() }
@@ -322,7 +348,17 @@ class DefaultSummaryRepository(
                 checkIn?.mood,
 
             energyLevel =
-                checkIn?.energyLevel
+                checkIn?.energyLevel,
+
+            hasMealRecords = meals.isNotEmpty(),
+            hasWaterRecords = water.isNotEmpty(),
+
+            strengthExerciseCount = strengthExercises.size,
+            strengthSetCount = strengthSetCount,
+
+            walkingRunningCount = walkingRunning.size,
+            walkingRunningMinutes = walkingRunningMinutes,
+            walkingRunningDistanceMiles = walkingRunningDistanceMiles
         )
     }
 

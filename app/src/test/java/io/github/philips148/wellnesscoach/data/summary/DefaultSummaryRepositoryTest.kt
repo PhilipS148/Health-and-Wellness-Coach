@@ -17,6 +17,7 @@ import org.junit.Test
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import io.github.philips148.wellnesscoach.data.model.WorkoutSet
 
 class DefaultSummaryRepositoryTest {
 
@@ -333,6 +334,10 @@ class DefaultSummaryRepositoryTest {
 
         assertEquals(800, summary.calories)
         assertEquals(48, summary.waterOz)
+
+        assertTrue(summary.hasMealRecords)
+        assertTrue(summary.hasWaterRecords)
+
         assertEquals(4000, summary.steps)
         assertEquals(7.5, summary.sleepHours!!, 0.001)
 
@@ -347,6 +352,100 @@ class DefaultSummaryRepositoryTest {
         assertEquals(0.75, summary.waterProgress, 0.001)
         assertEquals(0.8, summary.stepProgress!!, 0.001)
         assertEquals(0.9375, summary.sleepProgress!!, 0.001)
+    }
+
+    @Test
+    fun dailySummary_calculatesActivityStatistics() = runBlocking {
+        val date = "2026-11-14"
+
+        // Simulate two strength exercises, a walk, and a run.
+        val wellnessRepository = FakeWellnessRepository(
+            workouts = listOf(
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "strength",
+                    exerciseName = "Bench press",
+                    sets = List(3) {
+                        WorkoutSet(repetitions = 10)
+                    }
+                ),
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "strength",
+                    exerciseName = "Squats",
+                    sets = List(4) {
+                        WorkoutSet(repetitions = 8)
+                    }
+                ),
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "walk",
+                    distanceMiles = 1.0,
+                    durationMinutes = 20
+                ),
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "run",
+                    distanceMiles = 2.0,
+                    durationMinutes = 15
+                )
+            )
+        )
+
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = wellnessRepository,
+            stepRepository = FakeStepRepository(),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val summary = repository
+            .getDailySummary(date)
+            .getOrThrow()
+
+        // Verify strength training totals.
+        assertEquals(2, summary.strengthExerciseCount)
+        assertEquals(7, summary.strengthSetCount)
+
+        // Verify combined walking and running totals.
+        assertEquals(2, summary.walkingRunningCount)
+        assertEquals(35, summary.walkingRunningMinutes)
+        assertEquals(
+            3.0,
+            summary.walkingRunningDistanceMiles!!,
+            0.001
+        )
+
+        // Preserve the existing workout totals.
+        assertEquals(4, summary.workoutCount)
+        assertEquals(35, summary.workoutMinutes)
+    }
+
+    @Test
+    fun dailySummary_handlesMissingActivityRecords() = runBlocking {
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = FakeWellnessRepository(),
+            stepRepository = FakeStepRepository(),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val summary = repository
+            .getDailySummary("2026-11-14")
+            .getOrThrow()
+
+        // No meals or water have been recorded.
+        assertEquals(false, summary.hasMealRecords)
+        assertEquals(false, summary.hasWaterRecords)
+
+        // No strength exercises have been recorded.
+        assertEquals(0, summary.strengthExerciseCount)
+        assertEquals(0, summary.strengthSetCount)
+
+        // Missing walking and running measurements remain null.
+        assertEquals(0, summary.walkingRunningCount)
+        assertNull(summary.walkingRunningMinutes)
+        assertNull(summary.walkingRunningDistanceMiles)
     }
 
     @Test

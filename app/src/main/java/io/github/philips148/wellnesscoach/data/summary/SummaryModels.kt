@@ -29,7 +29,20 @@ data class DailySummary(
     // Null means the user did not record that rating.
     val stressLevel: Int? = null,
     val mood: Int? = null,
-    val energyLevel: Int? = null
+    val energyLevel: Int? = null,
+
+    // Distinguish missing records from recorded totals of zero.
+    val hasMealRecords: Boolean = false,
+    val hasWaterRecords: Boolean = false,
+
+    // Daily strength training statistics.
+    val strengthExerciseCount: Int = 0,
+    val strengthSetCount: Int = 0,
+
+    // Daily walking and running statistics.
+    val walkingRunningCount: Int = 0,
+    val walkingRunningMinutes: Int? = null,
+    val walkingRunningDistanceMiles: Double? = null
 )
 
 data class WeeklySummary(
