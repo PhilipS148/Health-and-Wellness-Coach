@@ -2,6 +2,7 @@ package io.github.philips148.wellnesscoach.util
 
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
+import io.github.philips148.wellnesscoach.data.model.SleepEntry
 
 object SleepValidator {
 
@@ -26,9 +27,35 @@ object SleepValidator {
             return "Hours can't be negative."
         }
 
-        val totalMinutes = numHours * 60 + numMinutes
+        val totalMinutes = numHours * 60L + numMinutes
         if (totalMinutes <= 0 || totalMinutes > 24 * 60) {
             return "Sleep must be more than 0 and no more than 24 hours."
+        }
+
+        return null
+    }
+
+    const val DAILY_LIMIT_ERROR =
+        "Total sleep cannot exceed 24 hours per day."
+
+    // Check the combined duration of all entries for the same day.
+    fun dailyTotalError(
+        entries: List<SleepEntry>,
+        proposedEntry: SleepEntry
+    ): String? {
+        val existingHours = entries
+            .filter { it.date == proposedEntry.date }
+            .filterNot {
+                proposedEntry.id.isNotBlank() &&
+                        it.id == proposedEntry.id
+            }
+            .sumOf { it.hoursSlept }
+
+        val totalHours = existingHours + proposedEntry.hoursSlept
+
+        // Allow for small floating-point rounding differences.
+        if (totalHours > 24.0 + 1e-9) {
+            return DAILY_LIMIT_ERROR
         }
 
         return null

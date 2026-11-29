@@ -492,7 +492,10 @@ fun AppNavHost(
 
                     composable(AppRoutes.SLEEP) {
                         val sleepViewModel: SleepViewModel = viewModel(
-                            factory = SleepViewModelFactory(wellnessRepository)
+                            factory = SleepViewModelFactory(
+                                wellnessRepository = wellnessRepository,
+                                userRepository = userRepository
+                            )
                         )
 
                         SleepScreen(

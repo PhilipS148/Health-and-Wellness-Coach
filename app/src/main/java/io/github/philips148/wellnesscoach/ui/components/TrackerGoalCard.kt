@@ -36,7 +36,8 @@ fun TrackerGoalCard(
     icon: ImageVector,
     color: Color,
     recordLabel: String? = null,
-    isLoading: Boolean = false
+    isLoading: Boolean = false,
+    formatAmount: ((Double) -> String)? = null
 ) {
     val locale = LocalConfiguration.current.locales[0]
 
@@ -46,7 +47,13 @@ fun TrackerGoalCard(
 
     val percentFormatter = NumberFormat.getPercentInstance(locale)
 
-    // Calculate progress only when a valid goal is available.
+    // Allow trackers to provide their own measurement format.
+    fun amountWithUnit(value: Double): String {
+        return formatAmount?.invoke(value)
+            ?: "${formatter.format(value)} $unit"
+    }
+
+    // Calculate progress only when both values are available.
     val validGoal = goal?.takeIf { it > 0 }
 
     val ratio = if (validGoal != null && total != null) {
@@ -55,7 +62,7 @@ fun TrackerGoalCard(
         null
     }
 
-    // Progress indicators stop at 100%, but the percentage can exceed it.
+    // Indicators stop at 100%, but the percentage can exceed it.
     val progress = (ratio ?: 0.0)
         .toFloat()
         .coerceIn(0f, 1f)
@@ -107,21 +114,24 @@ fun TrackerGoalCard(
                         text = if (isLoading || total == null) {
                             "—"
                         } else {
-                            formatter.format(total)
+                            formatAmount?.invoke(total)
+                                ?: formatter.format(total)
                         },
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    Text(
-                        text = if (validGoal != null) {
-                            "/ ${formatter.format(validGoal)} $unit"
-                        } else {
-                            unit
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (validGoal != null || formatAmount == null) {
+                        Text(
+                            text = if (validGoal != null) {
+                                "/ ${amountWithUnit(validGoal)}"
+                            } else {
+                                unit
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 if (isLoading) {
@@ -163,10 +173,10 @@ fun TrackerGoalCard(
                                 "Goal unavailable"
 
                             total < validGoal ->
-                                "${formatter.format(validGoal - total)} $unit remaining"
+                                "${amountWithUnit(validGoal - total)} remaining"
 
                             total > validGoal ->
-                                "${formatter.format(total - validGoal)} $unit above goal"
+                                "${amountWithUnit(total - validGoal)} above goal"
 
                             else ->
                                 "Daily goal reached"

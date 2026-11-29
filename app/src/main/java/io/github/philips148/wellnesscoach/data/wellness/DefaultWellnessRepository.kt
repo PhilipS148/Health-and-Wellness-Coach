@@ -7,6 +7,7 @@ import io.github.philips148.wellnesscoach.data.model.MealEntry
 import io.github.philips148.wellnesscoach.data.model.SleepEntry
 import io.github.philips148.wellnesscoach.data.model.WaterEntry
 import io.github.philips148.wellnesscoach.data.model.WorkoutEntry
+import io.github.philips148.wellnesscoach.util.SleepValidator
 
 class DefaultWellnessRepository(
     private val authDataSource: FirebaseAuthDataSource,
@@ -133,8 +134,12 @@ class DefaultWellnessRepository(
     override suspend fun createSleepEntry(
         entry: SleepEntry
     ): Result<String> = safeCall {
+        val uid = requireUserId()
+
+        validateDailySleepTotal(uid, entry.copy(id = ""))
+
         wellnessDataSource.createSleepEntry(
-            requireUserId(),
+            uid,
             entry
         )
     }
@@ -153,10 +158,34 @@ class DefaultWellnessRepository(
     override suspend fun updateSleepEntry(
         entry: SleepEntry
     ): Result<Unit> = safeCall {
+        val uid = requireUserId()
+
+        validateDailySleepTotal(uid, entry)
+
         wellnessDataSource.updateSleepEntry(
-            requireUserId(),
+            uid,
             entry
         )
+    }
+
+    // Check the latest saved records before creating or updating sleep.
+    private suspend fun validateDailySleepTotal(
+        uid: String,
+        entry: SleepEntry
+    ) {
+        require(entry.hoursSlept > 0 && entry.hoursSlept <= 24) {
+            "Sleep must be more than 0 and no more than 24 hours."
+        }
+
+        val entries = wellnessDataSource.getSleepEntries(
+            uid,
+            entry.date,
+            entry.date
+        )
+
+        SleepValidator.dailyTotalError(entries, entry)?.let {
+            throw IllegalArgumentException(it)
+        }
     }
 
     override suspend fun deleteSleepEntry(
