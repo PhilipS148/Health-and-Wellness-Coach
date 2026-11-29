@@ -30,7 +30,7 @@ import java.text.NumberFormat
 @Composable
 fun TrackerGoalCard(
     title: String,
-    total: Double,
+    total: Double?,
     goal: Double?,
     unit: String,
     icon: ImageVector,
@@ -49,8 +49,10 @@ fun TrackerGoalCard(
     // Calculate progress only when a valid goal is available.
     val validGoal = goal?.takeIf { it > 0 }
 
-    val ratio = validGoal?.let {
-        total / it
+    val ratio = if (validGoal != null && total != null) {
+        total / validGoal
+    } else {
+        null
     }
 
     // Progress indicators stop at 100%, but the percentage can exceed it.
@@ -102,7 +104,7 @@ fun TrackerGoalCard(
                     )
 
                     Text(
-                        text = if (isLoading) {
+                        text = if (isLoading || total == null) {
                             "—"
                         } else {
                             formatter.format(total)
@@ -137,7 +139,7 @@ fun TrackerGoalCard(
                 }
             }
 
-            if (validGoal != null && !isLoading) {
+            if (ratio != null && !isLoading) {
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.fillMaxWidth(),
@@ -154,6 +156,9 @@ fun TrackerGoalCard(
                 ) {
                     Text(
                         text = when {
+                            total == null ->
+                                "Count unavailable"
+
                             validGoal == null ->
                                 "Goal unavailable"
 
