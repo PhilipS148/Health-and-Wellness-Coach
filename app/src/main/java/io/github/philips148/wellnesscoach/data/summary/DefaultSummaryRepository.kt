@@ -295,10 +295,21 @@ class DefaultSummaryRepository(
             }
             ?.steps
 
-        // Use the newest check-in if more than one exists.
-        val checkIn = checkIns.maxByOrNull {
-            it.createdAt
-        }
+        // Calculate daily averages without counting missing ratings.
+        val averageStress = checkIns
+            .mapNotNull { it.stressLevel }
+            .takeIf { it.isNotEmpty() }
+            ?.average()
+
+        val averageMood = checkIns
+            .mapNotNull { it.mood }
+            .takeIf { it.isNotEmpty() }
+            ?.average()
+
+        val averageEnergy = checkIns
+            .mapNotNull { it.energyLevel }
+            .takeIf { it.isNotEmpty() }
+            ?.average()
 
         return DailySummary(
             date = date,
@@ -341,14 +352,9 @@ class DefaultSummaryRepository(
             workoutCount = workouts.size,
             workoutMinutes = workoutMinutes,
 
-            stressLevel =
-                checkIn?.stressLevel,
-
-            mood =
-                checkIn?.mood,
-
-            energyLevel =
-                checkIn?.energyLevel,
+            stressLevel = averageStress,
+            mood = averageMood,
+            energyLevel = averageEnergy,
 
             hasMealRecords = meals.isNotEmpty(),
             hasWaterRecords = water.isNotEmpty(),

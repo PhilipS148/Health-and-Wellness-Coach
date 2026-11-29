@@ -344,14 +344,64 @@ class DefaultSummaryRepositoryTest {
         assertEquals(2, summary.workoutCount)
         assertEquals(50, summary.workoutMinutes)
 
-        assertEquals(4, summary.stressLevel)
-        assertEquals(8, summary.mood)
-        assertEquals(7, summary.energyLevel)
+        assertEquals(4.0, summary.stressLevel)
+        assertEquals(8.0, summary.mood)
+        assertEquals(7.0, summary.energyLevel)
 
         assertEquals(0.4, summary.calorieProgress, 0.001)
         assertEquals(0.75, summary.waterProgress, 0.001)
         assertEquals(0.8, summary.stepProgress!!, 0.001)
         assertEquals(0.9375, summary.sleepProgress!!, 0.001)
+    }
+
+    @Test
+    fun dailySummary_averagesRecordedCheckInRatings() = runBlocking {
+        val date = "2026-11-14"
+
+        val wellnessRepository = FakeWellnessRepository(
+            checkIns = listOf(
+                CheckInEntry(
+                    id = "check1",
+                    date = date,
+                    mood = 8,
+                    stressLevel = 3,
+                    energyLevel = 7,
+                    createdAt = 100L
+                ),
+                CheckInEntry(
+                    id = "check2",
+                    date = date,
+                    mood = 7,
+                    stressLevel = 6,
+                    energyLevel = 5,
+                    createdAt = 200L
+                ),
+                CheckInEntry(
+                    id = "check3",
+                    date = date,
+                    mood = 9,
+                    createdAt = 300L
+                )
+            )
+        )
+
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = wellnessRepository,
+            stepRepository = FakeStepRepository(
+                totals = emptyList()
+            ),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val summary = repository
+            .getDailySummary(date)
+            .getOrThrow()
+
+        // Missing ratings should not count toward the averages.
+        assertEquals(8.0, summary.mood!!, 0.001)
+        assertEquals(4.5, summary.stressLevel!!, 0.001)
+        assertEquals(6.0, summary.energyLevel!!, 0.001)
     }
 
     @Test

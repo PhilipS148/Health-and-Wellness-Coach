@@ -542,7 +542,7 @@ private fun ProgressWeekPreview() {
             stepProgress = if (i % 2 == 0) (4000 + i * 500) / 5000.0 else null,
             sleepHours = if (i == 3) null else 7.0, sleepGoalHours = 8.0,
             sleepProgress = if (i == 3) null else 0.875,
-            mood = if (i < 4) 7 else null
+            mood = if (i < 4) 7.0 else null
         )
     }
     HealthAndWellnessCoachTheme {

@@ -841,7 +841,7 @@ private fun ActivityMetric(
 // Information needed to display a daily check-in rating.
 private data class CheckInMetricData(
     val label: String,
-    val value: Int?,
+    val value: Double?,
     val icon: ImageVector,
     val color: Color
 )
@@ -905,7 +905,7 @@ private fun DailyCheckInSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Daily Check-in",
+                text = "Daily Check-In",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
@@ -926,6 +926,12 @@ private fun DailyCheckInSection(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Text(
+                    text = "Daily Average",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -941,7 +947,7 @@ private fun DailyCheckInSection(
                 // Show a single empty state when no ratings exist.
                 if (metrics.all { it.value == null }) {
                     Text(
-                        text = "No check-in recorded today",
+                        text = "No ratings recorded for selected categories",
                         modifier = Modifier.align(
                             Alignment.CenterHorizontally
                         ),
@@ -960,6 +966,12 @@ private fun CheckInMetric(
     metric: CheckInMetricData,
     modifier: Modifier = Modifier
 ) {
+    val locale = LocalConfiguration.current.locales[0]
+
+    val formatter = NumberFormat.getNumberInstance(locale).apply {
+        maximumFractionDigits = 1
+    }
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -986,7 +998,7 @@ private fun CheckInMetric(
             verticalAlignment = Alignment.Bottom
         ) {
             Text(
-                text = metric.value?.toString() ?: "—",
+                text = metric.value?.let { formatter.format(it) } ?: "—",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold
             )

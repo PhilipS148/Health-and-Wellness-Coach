@@ -548,8 +548,6 @@ fun AppNavHost(
                             onStressChange = checkInViewModel::onStressChange,
                             onMoodChange = checkInViewModel::onMoodChange,
                             onEnergyChange = checkInViewModel::onEnergyChange,
-                            onHistoryStartChange = checkInViewModel::onHistoryStartChange,
-                            onHistoryEndChange = checkInViewModel::onHistoryEndChange,
                             onRefresh = checkInViewModel::refresh,
                             onSave = checkInViewModel::save,
                             onEdit = checkInViewModel::edit,
