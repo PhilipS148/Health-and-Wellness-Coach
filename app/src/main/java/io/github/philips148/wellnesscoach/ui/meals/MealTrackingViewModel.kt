@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.time.LocalDate
 
 data class MealTrackingUiState(
     val selectedDate: String = currentDate(),
@@ -42,10 +43,36 @@ class MealTrackingViewModel(
     }
 
     fun onDateChange(value: String) {
-        uiState.value = uiState.value.copy(
+        val state = uiState.value
+
+        // Prevent date changes while loading or editing a meal.
+        if (state.isLoading || state.editingMealId != null) {
+            return
+        }
+
+        val date = runCatching {
+            LocalDate.parse(value)
+        }.getOrNull() ?: return
+
+        // Prevent selection of future dates.
+        if (date.isAfter(LocalDate.now())) {
+            return
+        }
+
+        if (value == state.selectedDate) {
+            return
+        }
+
+        // Clear the previous day's records before loading the new date.
+        uiState.value = state.copy(
             selectedDate = value,
+            meals = emptyList(),
+            dailyCalories = 0,
+            isLoading = true,
             errorMessage = null
         )
+
+        loadMeals()
     }
 
     fun onMealNameChange(value: String) {
