@@ -524,8 +524,6 @@ fun AppNavHost(
                             onRemoveSet = workoutViewModel::removeSet,
                             onRepsChange = workoutViewModel::onRepsChange,
                             onWeightChange = workoutViewModel::onWeightChange,
-                            onHistoryStartChange = workoutViewModel::onHistoryStartChange,
-                            onHistoryEndChange = workoutViewModel::onHistoryEndChange,
                             onRefresh = workoutViewModel::refresh,
                             onSave = workoutViewModel::save,
                             onEdit = workoutViewModel::edit,
