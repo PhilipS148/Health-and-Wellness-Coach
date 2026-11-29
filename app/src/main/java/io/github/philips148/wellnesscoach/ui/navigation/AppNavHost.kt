@@ -447,7 +447,8 @@ fun AppNavHost(
                         val mealViewModel: MealTrackingViewModel =
                             viewModel(
                                 factory = MealTrackingViewModelFactory(
-                                    wellnessRepository
+                                    wellnessRepository = wellnessRepository,
+                                    userRepository = userRepository
                                 )
                             )
 

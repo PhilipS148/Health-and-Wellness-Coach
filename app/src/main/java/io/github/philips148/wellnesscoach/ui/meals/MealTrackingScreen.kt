@@ -11,25 +11,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -52,6 +46,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.philips148.wellnesscoach.data.model.MealEntry
 import io.github.philips148.wellnesscoach.ui.components.TrackerDateSelector
+import io.github.philips148.wellnesscoach.ui.components.TrackerGoalCard
+import io.github.philips148.wellnesscoach.ui.components.TrackerHeader
+import io.github.philips148.wellnesscoach.ui.components.TrackerRecordActions
+import io.github.philips148.wellnesscoach.ui.components.trackerHistorySection
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 
@@ -72,6 +70,11 @@ fun MealTrackingScreen(
     val coroutineScope = rememberCoroutineScope()
     val isEditing = uiState.editingMealId != null
 
+    // Collapse the history when the selected date changes.
+    var historyExpanded by remember(uiState.selectedDate) {
+        mutableStateOf(false)
+    }
+
     // Store the meal awaiting delete confirmation.
     var pendingDelete by remember {
         mutableStateOf<MealEntry?>(null)
@@ -87,7 +90,10 @@ fun MealTrackingScreen(
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        MealsHeader(onBackClick = onBackClick)
+        TrackerHeader(
+            title = "Meals",
+            onBackClick = onBackClick
+        )
 
         LazyColumn(
             state = listState,
@@ -104,9 +110,18 @@ fun MealTrackingScreen(
             }
 
             item {
-                MealSummaryCard(
-                    dailyCalories = uiState.dailyCalories,
-                    mealCount = uiState.meals.size,
+                TrackerGoalCard(
+                    title = "Daily Calories",
+                    total = uiState.dailyCalories.toDouble(),
+                    goal = uiState.calorieGoal?.toDouble(),
+                    unit = "kcal",
+                    icon = Icons.Default.LocalFireDepartment,
+                    color = Color(0xFFC97D42),
+                    recordLabel = if (uiState.meals.size == 1) {
+                        "1 meal"
+                    } else {
+                        "${uiState.meals.size} meals"
+                    },
                     isLoading = uiState.isLoading
                 )
             }
@@ -121,60 +136,41 @@ fun MealTrackingScreen(
                 )
             }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Meal History",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    IconButton(
-                        onClick = onLoadDateClick,
-                        enabled = !uiState.isLoading && !isEditing
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh meals",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-
-            if (
-                uiState.meals.isEmpty() &&
-                !uiState.isLoading
-            ) {
-                item {
+            // Display the most recent meals with expandable history.
+            trackerHistorySection(
+                title = "Meal History",
+                records = uiState.meals.sortedByDescending {
+                    it.createdAt
+                },
+                expanded = historyExpanded,
+                onExpandedChange = {
+                    historyExpanded = it
+                },
+                onRefresh = onLoadDateClick,
+                recordKey = { it.id },
+                isLoading = uiState.isLoading,
+                refreshEnabled = !isEditing,
+                emptyContent = {
                     MealEmptyState()
-                }
-            }
+                },
+                recordContent = { meal ->
+                    MealHistoryCard(
+                        meal = meal,
+                        enabled = !uiState.isLoading && !isEditing,
+                        onEditClick = {
+                            onEditClick(meal)
 
-            items(
-                items = uiState.meals,
-                key = { it.id }
-            ) { meal ->
-                MealHistoryCard(
-                    meal = meal,
-                    enabled = !uiState.isLoading && !isEditing,
-                    onEditClick = {
-                        onEditClick(meal)
-
-                        // Return to the form when editing a meal.
-                        coroutineScope.launch {
-                            listState.animateScrollToItem(2)
+                            // Return to the form when editing a meal.
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(2)
+                            }
+                        },
+                        onDeleteClick = {
+                            pendingDelete = meal
                         }
-                    },
-                    onDeleteClick = {
-                        pendingDelete = meal
-                    }
-                )
-            }
+                    )
+                }
+            )
         }
     }
 
@@ -219,113 +215,6 @@ fun MealTrackingScreen(
                 }
             }
         )
-    }
-}
-
-// Navigation header for the Meals screen.
-@Composable
-private fun MealsHeader(
-    onBackClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        IconButton(onClick = onBackClick) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                tint = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-
-        Text(
-            text = "Meals",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onPrimary
-        )
-    }
-}
-
-// Displays the calorie total and number of meals for the selected date.
-@Composable
-private fun MealSummaryCard(
-    dailyCalories: Int,
-    mealCount: Int,
-    isLoading: Boolean
-) {
-    val locale = LocalConfiguration.current.locales[0]
-    val formatter = NumberFormat.getIntegerInstance(locale)
-
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MealIcon(
-                isCalorieIcon = true,
-                modifier = Modifier.size(48.dp)
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "Daily Calories",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 3.dp
-                    )
-                } else {
-                    Text(
-                        text = "${formatter.format(dailyCalories)} kcal",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = if (isLoading) {
-                        "—"
-                    } else {
-                        formatter.format(mealCount)
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Text(
-                    text = if (mealCount == 1) "Meal" else "Meals",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
     }
 }
 
@@ -465,7 +354,6 @@ private fun MealHistoryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MealIcon(
-                    isCalorieIcon = false,
                     modifier = Modifier.size(44.dp)
                 )
 
@@ -487,46 +375,11 @@ private fun MealHistoryCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(
-                    8.dp,
-                    Alignment.End
-                )
-            ) {
-                OutlinedButton(
-                    onClick = onEditClick,
-                    enabled = enabled
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .size(18.dp)
-                    )
-
-                    Text("Edit")
-                }
-
-                OutlinedButton(
-                    onClick = onDeleteClick,
-                    enabled = enabled,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .size(18.dp)
-                    )
-
-                    Text("Delete")
-                }
-            }
+            TrackerRecordActions(
+                onEditClick = onEditClick,
+                onDeleteClick = onDeleteClick,
+                enabled = enabled
+            )
         }
     }
 }
@@ -546,7 +399,6 @@ private fun MealEmptyState() {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             MealIcon(
-                isCalorieIcon = false,
                 modifier = Modifier.size(44.dp)
             )
 
@@ -562,7 +414,6 @@ private fun MealEmptyState() {
 // Uses the same nutrition accent color as the dashboard.
 @Composable
 private fun MealIcon(
-    isCalorieIcon: Boolean,
     modifier: Modifier = Modifier
 ) {
     val color = Color(0xFFC97D42)
@@ -575,11 +426,7 @@ private fun MealIcon(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = if (isCalorieIcon) {
-                Icons.Default.LocalFireDepartment
-            } else {
-                Icons.Default.Restaurant
-            },
+            imageVector = Icons.Default.Restaurant,
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(26.dp)

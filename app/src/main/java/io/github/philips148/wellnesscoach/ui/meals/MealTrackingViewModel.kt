@@ -9,6 +9,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.time.LocalDate
+import io.github.philips148.wellnesscoach.data.user.UserRepository
+import kotlinx.coroutines.Job
 
 data class MealTrackingUiState(
     val selectedDate: String = currentDate(),
@@ -16,6 +18,7 @@ data class MealTrackingUiState(
     val calories: String = "",
     val meals: List<MealEntry> = emptyList(),
     val dailyCalories: Int = 0,
+    val calorieGoal: Int? = null,
     val editingMealId: String? = null,
     val editingCreatedAt: Long = 0L,
     val isLoading: Boolean = false,
@@ -30,13 +33,16 @@ private fun currentDate(): String {
 }
 
 class MealTrackingViewModel(
-    private val wellnessRepository: WellnessRepository
+    private val wellnessRepository: WellnessRepository,
+    private val userRepository: UserRepository
 ) : ViewModel() {
 
     var uiState = androidx.compose.runtime.mutableStateOf(
         MealTrackingUiState()
     )
         private set
+
+    private var calorieGoalJob: Job? = null
 
     init {
         loadMeals()
@@ -92,6 +98,29 @@ class MealTrackingViewModel(
     fun loadMeals() {
         viewModelScope.launch {
             refreshMeals()
+        }
+
+        loadCalorieGoal()
+    }
+
+    // Retrieve the user's saved calorie goal independently of meal records.
+    private fun loadCalorieGoal() {
+        if (uiState.value.calorieGoal != null ||
+            calorieGoalJob?.isActive == true
+        ) {
+            return
+        }
+
+        calorieGoalJob = viewModelScope.launch {
+            val goal = userRepository
+                .getProfile()
+                .getOrNull()
+                ?.dailyCalorieGoal
+                ?.takeIf { it > 0 }
+
+            uiState.value = uiState.value.copy(
+                calorieGoal = goal
+            )
         }
     }
 
