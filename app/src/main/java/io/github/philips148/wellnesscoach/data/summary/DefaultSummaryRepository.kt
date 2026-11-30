@@ -87,46 +87,11 @@ class DefaultSummaryRepository(
 
             val userId = requireUserId()
 
-            val profile = requireProfile(userId)
-
-            val meals = wellnessRepository
-                .getMeals(startDate, endDate)
-                .getForUser(userId)
-
-            val water = wellnessRepository
-                .getWaterEntries(startDate, endDate)
-                .getForUser(userId)
-
-            val workouts = wellnessRepository
-                .getWorkouts(startDate, endDate)
-                .getForUser(userId)
-
-            val sleep = wellnessRepository
-                .getSleepEntries(startDate, endDate)
-                .getForUser(userId)
-
-            val checkIns = wellnessRepository
-                .getCheckIns(startDate, endDate)
-                .getForUser(userId)
-
-            val stepTotals = stepRepository
-                .getStepTotals(startDate, endDate)
-                .getForUser(userId)
-
-            val dailySummaries = (0L..6L).map { offset ->
-                val date = start.plusDays(offset).toString()
-
-                buildDailySummary(
-                    date = date,
-                    profile = profile,
-                    meals = meals.filter { it.date == date },
-                    water = water.filter { it.date == date },
-                    workouts = workouts.filter { it.date == date },
-                    sleep = sleep.filter { it.date == date },
-                    checkIns = checkIns.filter { it.date == date },
-                    stepTotals = stepTotals.filter { it.date == date }
-                )
-            }
+            val dailySummaries = loadDailySummaries(
+                start = start,
+                end = end,
+                userId = userId
+            )
 
             checkUserId(userId)
 
@@ -193,6 +158,97 @@ class DefaultSummaryRepository(
             throw exception
         } catch (exception: Exception) {
             Result.failure(exception)
+        }
+    }
+
+    // Retrieve summaries for the entire selected calendar month.
+    override suspend fun getMonthlySummary(
+        date: String
+    ): Result<PeriodSummary> {
+        return try {
+            val selectedDate = LocalDate.parse(date)
+
+            val start = selectedDate.withDayOfMonth(1)
+            val end = selectedDate.withDayOfMonth(
+                selectedDate.lengthOfMonth()
+            )
+
+            val userId = requireUserId()
+
+            val dailySummaries = loadDailySummaries(
+                start = start,
+                end = end,
+                userId = userId
+            )
+
+            checkUserId(userId)
+
+            Result.success(
+                PeriodSummary(
+                    startDate = start.toString(),
+                    endDate = end.toString(),
+                    days = dailySummaries
+                )
+            )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Result.failure(exception)
+        }
+    }
+
+    // Retrieve records once for the entire reporting period.
+    private suspend fun loadDailySummaries(
+        start: LocalDate,
+        end: LocalDate,
+        userId: String
+    ): List<DailySummary> {
+        val startDate = start.toString()
+        val endDate = end.toString()
+
+        val profile = requireProfile(userId)
+
+        val meals = wellnessRepository
+            .getMeals(startDate, endDate)
+            .getForUser(userId)
+
+        val water = wellnessRepository
+            .getWaterEntries(startDate, endDate)
+            .getForUser(userId)
+
+        val workouts = wellnessRepository
+            .getWorkouts(startDate, endDate)
+            .getForUser(userId)
+
+        val sleep = wellnessRepository
+            .getSleepEntries(startDate, endDate)
+            .getForUser(userId)
+
+        val checkIns = wellnessRepository
+            .getCheckIns(startDate, endDate)
+            .getForUser(userId)
+
+        val stepTotals = stepRepository
+            .getStepTotals(startDate, endDate)
+            .getForUser(userId)
+
+        // Calculate the number of dates in the reporting period.
+        val dayCount = end.toEpochDay() - start.toEpochDay() + 1
+
+        // Build one summary for each date, including dates without records.
+        return (0L until dayCount).map { offset ->
+            val date = start.plusDays(offset).toString()
+
+            buildDailySummary(
+                date = date,
+                profile = profile,
+                meals = meals.filter { it.date == date },
+                water = water.filter { it.date == date },
+                workouts = workouts.filter { it.date == date },
+                sleep = sleep.filter { it.date == date },
+                checkIns = checkIns.filter { it.date == date },
+                stepTotals = stepTotals.filter { it.date == date }
+            )
         }
     }
 
@@ -264,6 +320,15 @@ class DefaultSummaryRepository(
         val walkingRunning = workouts.filter {
             it.workoutType == "walk" || it.workoutType == "run"
         }
+
+        // Calculate separate walking and running statistics.
+        val walking = buildCardioSummary(
+            workouts.filter { it.workoutType == "walk" }
+        )
+
+        val running = buildCardioSummary(
+            workouts.filter { it.workoutType == "run" }
+        )
 
         // Count all recorded strength training sets.
         val strengthSetCount = strengthExercises.sumOf {
@@ -364,7 +429,50 @@ class DefaultSummaryRepository(
 
             walkingRunningCount = walkingRunning.size,
             walkingRunningMinutes = walkingRunningMinutes,
-            walkingRunningDistanceMiles = walkingRunningDistanceMiles
+            walkingRunningDistanceMiles = walkingRunningDistanceMiles,
+
+            walking = walking,
+            running = running
+        )
+    }
+
+    // Calculate statistics for one type of cardio activity.
+    private fun buildCardioSummary(
+        workouts: List<WorkoutEntry>
+    ): CardioSummary {
+
+        val duration = workouts
+            .mapNotNull { it.durationMinutes }
+            .takeIf { it.isNotEmpty() }
+            ?.sum()
+
+        val distance = workouts
+            .mapNotNull { it.distanceMiles }
+            .takeIf { it.isNotEmpty() }
+            ?.sum()
+
+        // Pace requires both a valid distance and duration.
+        val validPaceRecords = workouts.filter {
+            val miles = it.distanceMiles
+            val minutes = it.durationMinutes
+
+            miles != null &&
+                    miles.isFinite() &&
+                    miles > 0.0 &&
+                    minutes != null &&
+                    minutes > 0
+        }
+
+        return CardioSummary(
+            count = workouts.size,
+            durationMinutes = duration,
+            distanceMiles = distance,
+            paceDurationMinutes = validPaceRecords.sumOf {
+                it.durationMinutes ?: 0
+            },
+            paceDistanceMiles = validPaceRecords.sumOf {
+                it.distanceMiles ?: 0.0
+            }
         )
     }
 

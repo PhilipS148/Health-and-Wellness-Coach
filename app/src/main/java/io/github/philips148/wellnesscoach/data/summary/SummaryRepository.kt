@@ -9,4 +9,8 @@ interface SummaryRepository {
     suspend fun getWeeklySummary(
         startDate: String
     ): Result<WeeklySummary>
+
+    suspend fun getMonthlySummary(
+        date: String
+    ): Result<PeriodSummary>
 }

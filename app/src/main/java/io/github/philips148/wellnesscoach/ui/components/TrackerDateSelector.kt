@@ -41,6 +41,16 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+// Optional navigation settings for reporting periods.
+data class TrackerDateNavigation(
+    val formattedDate: String,
+    val dayLabel: String,
+    val unit: String,
+    val canGoNext: Boolean,
+    val onPrevious: () -> Unit,
+    val onNext: () -> Unit
+)
+
 // Shared date selector for tracker screens.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,7 +58,8 @@ fun TrackerDateSelector(
     selectedDate: String,
     onDateChange: (String) -> Unit,
     enabled: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    navigation: TrackerDateNavigation? = null
 ) {
     val today = LocalDate.now()
     val date = LocalDate.parse(selectedDate)
@@ -58,12 +69,12 @@ fun TrackerDateSelector(
         mutableStateOf(false)
     }
 
-    val formattedDate = date.format(
+    val formattedDate = navigation?.formattedDate ?: date.format(
         DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
     )
 
     // Display a friendly label above the selected date.
-    val dayLabel = when (date) {
+    val dayLabel = navigation?.dayLabel ?: when (date) {
         today -> "Today"
         today.minusDays(1) -> "Yesterday"
         else -> date.format(
@@ -87,7 +98,7 @@ fun TrackerDateSelector(
         ) {
             // Navigate to the previous day.
             IconButton(
-                onClick = {
+                onClick = navigation?.onPrevious ?: {
                     onDateChange(date.minusDays(1).toString())
                 },
                 enabled = enabled
@@ -95,7 +106,7 @@ fun TrackerDateSelector(
                 Icon(
                     imageVector =
                         Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = "Previous day"
+                    contentDescription = "Previous ${navigation?.unit ?: "day"}"
                 )
             }
 
@@ -142,15 +153,16 @@ fun TrackerDateSelector(
 
             // Prevent navigation beyond today's date.
             IconButton(
-                onClick = {
+                onClick = navigation?.onNext ?: {
                     onDateChange(date.plusDays(1).toString())
                 },
-                enabled = enabled && date.isBefore(today)
+                enabled = enabled &&
+                        (navigation?.canGoNext ?: date.isBefore(today))
             ) {
                 Icon(
                     imageVector =
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "Next day"
+                    contentDescription = "Next ${navigation?.unit ?: "day"}"
                 )
             }
         }

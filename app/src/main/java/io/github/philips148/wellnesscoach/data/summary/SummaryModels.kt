@@ -40,10 +40,14 @@ data class DailySummary(
     val strengthExerciseCount: Int = 0,
     val strengthSetCount: Int = 0,
 
-    // Daily walking and running statistics.
+    // Combined walking and running statistics for the Dashboard.
     val walkingRunningCount: Int = 0,
     val walkingRunningMinutes: Int? = null,
-    val walkingRunningDistanceMiles: Double? = null
+    val walkingRunningDistanceMiles: Double? = null,
+
+    // Separate activity statistics for Progress.
+    val walking: CardioSummary = CardioSummary(),
+    val running: CardioSummary = CardioSummary()
 )
 
 data class WeeklySummary(
@@ -65,3 +69,28 @@ data class WeeklySummary(
     val averageMood: Double? = null,
     val averageEnergyLevel: Double? = null
 )
+
+// Daily summaries for a selected reporting period.
+data class PeriodSummary(
+    val startDate: String,
+    val endDate: String,
+    val days: List<DailySummary> = emptyList()
+)
+
+// Statistics for walking or running activities.
+data class CardioSummary(
+    val count: Int = 0,
+    val durationMinutes: Int? = null,
+    val distanceMiles: Double? = null,
+
+    // Only records with valid distance and duration contribute to pace.
+    val paceDurationMinutes: Int = 0,
+    val paceDistanceMiles: Double = 0.0
+) {
+    val averagePaceMinutesPerMile: Double?
+        get() = if (paceDistanceMiles > 0.0) {
+            paceDurationMinutes.toDouble() / paceDistanceMiles
+        } else {
+            null
+        }
+}

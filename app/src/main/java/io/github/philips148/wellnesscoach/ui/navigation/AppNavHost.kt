@@ -435,7 +435,8 @@ fun AppNavHost(
 
                         ProgressScreen(
                             uiState = progressViewModel.uiState,
-                            onModeChange = progressViewModel::onModeChange,
+                            onPeriodChange = progressViewModel::onPeriodChange,
+                            onDateChange = progressViewModel::onDateChange,
                             onPrevious = progressViewModel::previous,
                             onNext = progressViewModel::next,
                             onRefresh = progressViewModel::refresh
