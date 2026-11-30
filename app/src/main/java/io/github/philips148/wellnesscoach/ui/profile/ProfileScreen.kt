@@ -1,34 +1,31 @@
 package io.github.philips148.wellnesscoach.ui.profile
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.philips148.wellnesscoach.ui.components.TrackerHeader
 import io.github.philips148.wellnesscoach.ui.theme.HealthAndWellnessCoachTheme
 
+// Displays the user's profile during registration and account management.
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
@@ -42,59 +39,51 @@ fun ProfileScreen(
 ) {
     val showSetup = uiState.isSetupFlow || uiState.isNewProfile
 
+    val title = if (showSetup) {
+        "Complete Your Profile"
+    } else {
+        "Profile"
+    }
+
+    // Units only affect how measurements are displayed.
+    var units by rememberSaveable {
+        mutableStateOf(ProfileUnits.IMPERIAL)
+    }
+
+    var activeMeasurement by rememberSaveable {
+        mutableStateOf<ProfileMeasurement?>(null)
+    }
+
+    val locale = LocalConfiguration.current.locales[0]
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .imePadding()
-            .verticalScroll(rememberScrollState())
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.primary)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Health and Wellness Coach",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-
-            Text(
-                text = if (showSetup) {
-                    "Complete your profile"
-                } else {
-                    "Your profile"
-                },
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-
-            Text(
-                text = if (showSetup) {
-                    "Make this space your own."
-                } else {
-                    "Manage your details and preferences."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-
-        if (!uiState.isSetupFlow) {
-            TextButton(
-                onClick = onBackClick,
-                modifier = Modifier.padding(
-                    start = 16.dp,
-                    top = 8.dp
-                ),
-                enabled = !uiState.isSaving
+        // Registration setup does not allow navigating back.
+        if (uiState.isSetupFlow) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.primary)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Back to Account Settings")
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
             }
+        } else {
+            TrackerHeader(
+                title = title,
+                onBackClick = onBackClick,
+                enabled = !uiState.isSaving
+            )
         }
 
         when {
@@ -110,8 +99,7 @@ fun ProfileScreen(
 
                     Text(
                         text = "Loading your profile...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onBackground
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -120,24 +108,35 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text(
-                        text = uiState.errorMessage
-                            ?: "Couldn't load your profile. Please try again.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-
-                    Button(
-                        onClick = onRetryClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(16.dp)
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp)
                     ) {
-                        Text("Retry")
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(16.dp)
+                        ) {
+                            Text(
+                                text = uiState.errorMessage
+                                    ?: "Couldn't load your profile. Please try again.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+
+                            Button(
+                                onClick = onRetryClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text("Retry")
+                            }
+                        }
                     }
                 }
             }
@@ -145,114 +144,145 @@ fun ProfileScreen(
             else -> {
                 Column(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    TextField(
-                        value = uiState.username,
-                        onValueChange = onUsernameChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !uiState.isSaving,
-                        label = { Text("Username") },
-                        placeholder = { Text("Enter a username") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor =
-                                MaterialTheme.colorScheme.surfaceContainer,
-                            unfocusedContainerColor =
-                                MaterialTheme.colorScheme.surfaceContainer,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        )
+                    ProfileAvatar(
+                        username = uiState.username
                     )
 
-                    TextField(
-                        value = uiState.heightCm,
-                        onValueChange = onHeightChange,
+                    Text(
+                        text = "Personal Information",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    OutlinedCard(
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !uiState.isSaving,
-                        label = { Text("Height (cm) — Optional") },
-                        placeholder = { Text("Enter height") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor =
+                                MaterialTheme.colorScheme.surface
                         ),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor =
-                                MaterialTheme.colorScheme.surfaceContainer,
-                            unfocusedContainerColor =
-                                MaterialTheme.colorScheme.surfaceContainer,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant
                         )
-                    )
-
-                    TextField(
-                        value = uiState.weightKg,
-                        onValueChange = onWeightChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !uiState.isSaving,
-                        label = { Text("Weight (kg) — Optional") },
-                        placeholder = { Text("Enter weight") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor =
-                                MaterialTheme.colorScheme.surfaceContainer,
-                            unfocusedContainerColor =
-                                MaterialTheme.colorScheme.surfaceContainer,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        )
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement =
+                                Arrangement.spacedBy(16.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = uiState.username,
+                                onValueChange = onUsernameChange,
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !uiState.isSaving,
+                                label = { Text("Username") },
+                                placeholder = {
+                                    Text("Enter a username")
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = null
+                                    )
+                                },
+                                singleLine = true,
                                 shape = RoundedCornerShape(16.dp)
                             )
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Your choice",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
 
-                        Text(
-                            text = "You can leave height and weight blank " +
-                                    "and update your profile later.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+
+                            Text(
+                                text = "Measurement Units",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            ProfileUnitSelector(
+                                selectedUnits = units,
+                                onUnitsChange = { units = it },
+                                enabled = !uiState.isSaving
+                            )
+
+                            // Display the saved metric values in the
+                            // user's selected measurement system.
+                            ProfileMeasurementField(
+                                title = "Height",
+                                value = ProfileMeasurements.display(
+                                    storedValue = uiState.heightCm,
+                                    measurement =
+                                        ProfileMeasurement.HEIGHT,
+                                    units = units,
+                                    locale = locale
+                                ),
+                                icon = Icons.Default.Straighten,
+                                enabled = !uiState.isSaving,
+                                onClick = {
+                                    activeMeasurement =
+                                        ProfileMeasurement.HEIGHT
+                                }
+                            )
+
+                            ProfileMeasurementField(
+                                title = "Weight",
+                                value = ProfileMeasurements.display(
+                                    storedValue = uiState.weightKg,
+                                    measurement =
+                                        ProfileMeasurement.WEIGHT,
+                                    units = units,
+                                    locale = locale
+                                ),
+                                icon = Icons.Default.MonitorWeight,
+                                enabled = !uiState.isSaving,
+                                onClick = {
+                                    activeMeasurement =
+                                        ProfileMeasurement.WEIGHT
+                                }
+                            )
+                        }
                     }
 
+                    // Display validation and save errors.
                     uiState.errorMessage?.let { message ->
-                        Text(
-                            text = message,
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
-                        )
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.errorContainer
+                        ) {
+                            Text(
+                                text = message,
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color =
+                                    MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
                     }
 
+                    // Confirm that the profile was saved.
                     uiState.successMessage?.let { message ->
-                        Text(
-                            text = message,
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
+                            shape = RoundedCornerShape(16.dp),
+                            color =
+                                MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = message,
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color =
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
 
                     Button(
@@ -263,15 +293,233 @@ fun ProfileScreen(
                         enabled = !uiState.isSaving,
                         shape = RoundedCornerShape(16.dp)
                     ) {
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+
                         Text(
                             text = when {
                                 uiState.isSaving -> "Saving..."
                                 showSetup -> "Continue"
-                                else -> "Save Changes"
+                                else -> "Save changes"
                             }
                         )
                     }
                 }
+            }
+        }
+    }
+
+    // Only update the profile when a measurement is confirmed.
+    activeMeasurement?.let { measurement ->
+        ProfileMeasurementPicker(
+            measurement = measurement,
+            units = units,
+            storedValue = when (measurement) {
+                ProfileMeasurement.HEIGHT -> uiState.heightCm
+                ProfileMeasurement.WEIGHT -> uiState.weightKg
+            },
+            onConfirm = { value ->
+                when (measurement) {
+                    ProfileMeasurement.HEIGHT -> onHeightChange(value)
+                    ProfileMeasurement.WEIGHT -> onWeightChange(value)
+                }
+            },
+            onDismiss = {
+                activeMeasurement = null
+            }
+        )
+    }
+}
+
+// Displays a default avatar and the user's current username.
+@Composable
+private fun ProfileAvatar(
+    username: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(88.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.primary.copy(
+                        alpha = 0.12f
+                    ),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Person,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp)
+            )
+        }
+
+        Text(
+            text = username.ifBlank { "Your Profile" },
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+// Switch between Imperial and Metric display units.
+@Composable
+private fun ProfileUnitSelector(
+    selectedUnits: ProfileUnits,
+    onUnitsChange: (ProfileUnits) -> Unit,
+    enabled: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ProfileUnitButton(
+            title = "Imperial",
+            selected = selectedUnits == ProfileUnits.IMPERIAL,
+            enabled = enabled,
+            onClick = {
+                onUnitsChange(ProfileUnits.IMPERIAL)
+            },
+            modifier = Modifier.weight(1f)
+        )
+
+        ProfileUnitButton(
+            title = "Metric",
+            selected = selectedUnits == ProfileUnits.METRIC,
+            enabled = enabled,
+            onClick = {
+                onUnitsChange(ProfileUnits.METRIC)
+            },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+// Highlight the currently selected measurement system.
+@Composable
+private fun ProfileUnitButton(
+    title: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (selected) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 44.dp),
+            shape = RoundedCornerShape(24.dp),
+            contentPadding = PaddingValues(
+                horizontal = 12.dp,
+                vertical = 8.dp
+            )
+        ) {
+            Text(title)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 44.dp),
+            shape = RoundedCornerShape(24.dp),
+            contentPadding = PaddingValues(
+                horizontal = 12.dp,
+                vertical = 8.dp
+            )
+        ) {
+            Text(title)
+        }
+    }
+}
+
+// Displays a measurement and opens its selector when tapped.
+@Composable
+private fun ProfileMeasurementField(
+    title: String,
+    value: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium
+            )
+
+            Text(
+                text = "Optional",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        OutlinedCard(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.outlinedCardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            border = BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+
+                Text(
+                    text = value,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (value == "Not set") {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }

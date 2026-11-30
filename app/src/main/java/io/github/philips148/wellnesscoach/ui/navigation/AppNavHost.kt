@@ -1,19 +1,8 @@
 package io.github.philips148.wellnesscoach.ui.navigation
 
 import android.net.Uri
-import io.github.philips148.wellnesscoach.data.reminders.ReminderPreferencesRepository
-import io.github.philips148.wellnesscoach.ui.reminders.ReminderPreferencesScreen
-import io.github.philips148.wellnesscoach.ui.reminders.ReminderPreferencesViewModel
-import io.github.philips148.wellnesscoach.ui.reminders.ReminderPreferencesViewModelFactory
-import io.github.philips148.wellnesscoach.ui.auth.RegistrationScreen
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,77 +12,72 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
-import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import io.github.philips148.wellnesscoach.data.auth.AuthRepository
+import io.github.philips148.wellnesscoach.data.coach.CoachRepository
+import io.github.philips148.wellnesscoach.data.hydration.WaterRepository
+import io.github.philips148.wellnesscoach.data.reminders.ReminderPreferencesRepository
+import io.github.philips148.wellnesscoach.data.steps.PhoneStepDataSource
+import io.github.philips148.wellnesscoach.data.steps.StepRepository
+import io.github.philips148.wellnesscoach.data.summary.SummaryRepository
 import io.github.philips148.wellnesscoach.data.user.UserRepository
+import io.github.philips148.wellnesscoach.data.wellness.WellnessRepository
+import io.github.philips148.wellnesscoach.ui.auth.RegistrationScreen
+import io.github.philips148.wellnesscoach.ui.auth.RegistrationViewModel
+import io.github.philips148.wellnesscoach.ui.auth.RegistrationViewModelFactory
+import io.github.philips148.wellnesscoach.ui.checkins.CheckInScreen
+import io.github.philips148.wellnesscoach.ui.checkins.CheckInViewModel
+import io.github.philips148.wellnesscoach.ui.checkins.CheckInViewModelFactory
+import io.github.philips148.wellnesscoach.ui.coach.CoachScreen
+import io.github.philips148.wellnesscoach.ui.coach.CoachViewModel
+import io.github.philips148.wellnesscoach.ui.coach.CoachViewModelFactory
+import io.github.philips148.wellnesscoach.ui.dashboard.DashboardScreen
+import io.github.philips148.wellnesscoach.ui.dashboard.DashboardViewModel
+import io.github.philips148.wellnesscoach.ui.dashboard.DashboardViewModelFactory
+import io.github.philips148.wellnesscoach.ui.goals.GoalSettingsScreen
+import io.github.philips148.wellnesscoach.ui.goals.GoalSettingsViewModel
+import io.github.philips148.wellnesscoach.ui.goals.GoalSettingsViewModelFactory
+import io.github.philips148.wellnesscoach.ui.hydration.HydrationScreen
+import io.github.philips148.wellnesscoach.ui.hydration.HydrationViewModel
+import io.github.philips148.wellnesscoach.ui.hydration.HydrationViewModelFactory
 import io.github.philips148.wellnesscoach.ui.login.LoginScreen
 import io.github.philips148.wellnesscoach.ui.login.LoginViewModel
 import io.github.philips148.wellnesscoach.ui.login.LoginViewModelFactory
+import io.github.philips148.wellnesscoach.ui.logs.LogsScreen
+import io.github.philips148.wellnesscoach.ui.meals.MealTrackingScreen
+import io.github.philips148.wellnesscoach.ui.meals.MealTrackingViewModel
+import io.github.philips148.wellnesscoach.ui.meals.MealTrackingViewModelFactory
 import io.github.philips148.wellnesscoach.ui.passwordreset.PasswordResetScreen
 import io.github.philips148.wellnesscoach.ui.passwordreset.PasswordResetSentScreen
 import io.github.philips148.wellnesscoach.ui.passwordreset.PasswordResetViewModel
 import io.github.philips148.wellnesscoach.ui.passwordreset.PasswordResetViewModelFactory
+import io.github.philips148.wellnesscoach.ui.profile.AccountSettingsScreen
 import io.github.philips148.wellnesscoach.ui.profile.DeleteAccountScreen
 import io.github.philips148.wellnesscoach.ui.profile.DeleteAccountViewModel
 import io.github.philips148.wellnesscoach.ui.profile.DeleteAccountViewModelFactory
 import io.github.philips148.wellnesscoach.ui.profile.ProfileScreen
 import io.github.philips148.wellnesscoach.ui.profile.ProfileViewModel
 import io.github.philips148.wellnesscoach.ui.profile.ProfileViewModelFactory
-import io.github.philips148.wellnesscoach.ui.auth.RegistrationViewModel
-import io.github.philips148.wellnesscoach.ui.auth.RegistrationViewModelFactory
-
-import io.github.philips148.wellnesscoach.data.wellness.WellnessRepository
-import io.github.philips148.wellnesscoach.ui.meals.MealTrackingScreen
-import io.github.philips148.wellnesscoach.ui.meals.MealTrackingViewModel
-import io.github.philips148.wellnesscoach.ui.meals.MealTrackingViewModelFactory
-
-import io.github.philips148.wellnesscoach.data.hydration.WaterRepository
-import io.github.philips148.wellnesscoach.ui.hydration.HydrationScreen
-import io.github.philips148.wellnesscoach.ui.hydration.HydrationViewModel
-import io.github.philips148.wellnesscoach.ui.hydration.HydrationViewModelFactory
-
+import io.github.philips148.wellnesscoach.ui.progress.ProgressScreen
+import io.github.philips148.wellnesscoach.ui.progress.ProgressViewModel
+import io.github.philips148.wellnesscoach.ui.progress.ProgressViewModelFactory
+import io.github.philips148.wellnesscoach.ui.reminders.ReminderPreferencesScreen
+import io.github.philips148.wellnesscoach.ui.reminders.ReminderPreferencesViewModel
+import io.github.philips148.wellnesscoach.ui.reminders.ReminderPreferencesViewModelFactory
+import io.github.philips148.wellnesscoach.ui.sleep.SleepScreen
+import io.github.philips148.wellnesscoach.ui.sleep.SleepViewModel
+import io.github.philips148.wellnesscoach.ui.sleep.SleepViewModelFactory
+import io.github.philips148.wellnesscoach.ui.steps.StepRoute
 import io.github.philips148.wellnesscoach.ui.workouts.WorkoutScreen
 import io.github.philips148.wellnesscoach.ui.workouts.WorkoutViewModel
 import io.github.philips148.wellnesscoach.ui.workouts.WorkoutViewModelFactory
 
-import io.github.philips148.wellnesscoach.ui.checkins.CheckInScreen
-import io.github.philips148.wellnesscoach.ui.checkins.CheckInViewModel
-import io.github.philips148.wellnesscoach.ui.checkins.CheckInViewModelFactory
-import io.github.philips148.wellnesscoach.ui.sleep.SleepScreen
-import io.github.philips148.wellnesscoach.ui.sleep.SleepViewModel
-import io.github.philips148.wellnesscoach.ui.sleep.SleepViewModelFactory
-
-import io.github.philips148.wellnesscoach.ui.goals.GoalSettingsScreen
-import io.github.philips148.wellnesscoach.ui.goals.GoalSettingsViewModel
-import io.github.philips148.wellnesscoach.ui.goals.GoalSettingsViewModelFactory
-
-
-import io.github.philips148.wellnesscoach.data.steps.PhoneStepDataSource
-import io.github.philips148.wellnesscoach.data.steps.StepRepository
-import io.github.philips148.wellnesscoach.ui.steps.StepRoute
-
-import io.github.philips148.wellnesscoach.data.summary.SummaryRepository
-import io.github.philips148.wellnesscoach.ui.dashboard.DashboardScreen
-import io.github.philips148.wellnesscoach.ui.dashboard.DashboardViewModel
-import io.github.philips148.wellnesscoach.ui.dashboard.DashboardViewModelFactory
-
-import androidx.compose.material3.Scaffold
-import androidx.navigation.compose.currentBackStackEntryAsState
-import io.github.philips148.wellnesscoach.ui.logs.LogsScreen
-import io.github.philips148.wellnesscoach.ui.progress.ProgressScreen
-import io.github.philips148.wellnesscoach.ui.progress.ProgressViewModel
-import io.github.philips148.wellnesscoach.ui.progress.ProgressViewModelFactory
-
-import io.github.philips148.wellnesscoach.data.coach.CoachRepository
-import io.github.philips148.wellnesscoach.ui.coach.CoachScreen
-import io.github.philips148.wellnesscoach.ui.coach.CoachViewModel
-import io.github.philips148.wellnesscoach.ui.coach.CoachViewModelFactory
 @Composable
 fun AppNavHost(
     userId: String?,
@@ -579,48 +563,28 @@ fun AppNavHost(
                             reminders.uiState, reminders::change, reminders::save, reminders::load,
                             onBack = { navController.popBackStack() })
                     }
+
                     composable(AppRoutes.ACCOUNT_SETTINGS) {
-                        NavigationPreview(
-                            title = "Account settings",
-                            onBack = { navController.popBackStack() }
-                        ) {
-                            Button(
-                                onClick = {
-                                    navController.navigate(AppRoutes.PROFILE)
-                                }
-                            ) {
-                                Text("Edit Profile")
+                        AccountSettingsScreen(
+                            onProfileClick = {
+                                navController.navigate(AppRoutes.PROFILE)
+                            },
+                            onGoalsClick = {
+                                navController.navigate(AppRoutes.GOAL_SETTINGS)
+                            },
+                            onRemindersClick = {
+                                navController.navigate(AppRoutes.REMINDERS)
+                            },
+                            onLogOutClick = {
+                                pendingSetupUserId = null
+                                onSignOutClick()
+                            },
+                            onDeleteAccountClick = {
+                                navController.navigate(AppRoutes.DELETE_ACCOUNT)
                             }
-
-                            Button(
-                                onClick = {
-                                    navController.navigate(AppRoutes.GOAL_SETTINGS)
-                                }
-                            ) {
-                                Text("Goals & Tracking")
-                            }
-                            Button(onClick = { navController.navigate(AppRoutes.REMINDERS) }) {
-                                Text("Reminders")
-                            }
-
-                            Button(
-                                onClick = {
-                                    pendingSetupUserId = null
-                                    onSignOutClick()
-                                }
-                            ) {
-                                Text("Log Out")
-                            }
-
-                            Button(
-                                onClick = {
-                                    navController.navigate(AppRoutes.DELETE_ACCOUNT)
-                                }
-                            ) {
-                                Text("Delete Account")
-                            }
-                        }
+                        )
                     }
+
 
                     composable(
                         route = "${AppRoutes.PROFILE}?setup={setup}",
@@ -708,36 +672,6 @@ fun AppNavHost(
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-// Temporary layout shared by the navigation previews.
-@Composable
-private fun NavigationPreview(
-    title: String,
-    onBack: (() -> Unit)? = null,
-    content: @Composable () -> Unit = {}
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Text("Temporary screen for navigation testing.")
-
-        content()
-
-        if (onBack != null) {
-            TextButton(onClick = onBack) {
-                Text("Back")
             }
         }
     }
