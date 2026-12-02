@@ -26,10 +26,28 @@ data class DailySummary(
     val workoutCount: Int = 0,
     val workoutMinutes: Int = 0,
 
-    // Null means the user did not record that rating.
-    val stressLevel: Int? = null,
-    val mood: Int? = null,
-    val energyLevel: Int? = null
+    // Daily averages calculated from recorded check-in ratings.
+    // Null means no rating was recorded for that category.
+    val stressLevel: Double? = null,
+    val mood: Double? = null,
+    val energyLevel: Double? = null,
+
+    // Distinguish missing records from recorded totals of zero.
+    val hasMealRecords: Boolean = false,
+    val hasWaterRecords: Boolean = false,
+
+    // Daily strength training statistics.
+    val strengthExerciseCount: Int = 0,
+    val strengthSetCount: Int = 0,
+
+    // Combined walking and running statistics for the Dashboard.
+    val walkingRunningCount: Int = 0,
+    val walkingRunningMinutes: Int? = null,
+    val walkingRunningDistanceMiles: Double? = null,
+
+    // Separate activity statistics for Progress.
+    val walking: CardioSummary = CardioSummary(),
+    val running: CardioSummary = CardioSummary()
 )
 
 data class WeeklySummary(
@@ -51,3 +69,28 @@ data class WeeklySummary(
     val averageMood: Double? = null,
     val averageEnergyLevel: Double? = null
 )
+
+// Daily summaries for a selected reporting period.
+data class PeriodSummary(
+    val startDate: String,
+    val endDate: String,
+    val days: List<DailySummary> = emptyList()
+)
+
+// Statistics for walking or running activities.
+data class CardioSummary(
+    val count: Int = 0,
+    val durationMinutes: Int? = null,
+    val distanceMiles: Double? = null,
+
+    // Only records with valid distance and duration contribute to pace.
+    val paceDurationMinutes: Int = 0,
+    val paceDistanceMiles: Double = 0.0
+) {
+    val averagePaceMinutesPerMile: Double?
+        get() = if (paceDistanceMiles > 0.0) {
+            paceDurationMinutes.toDouble() / paceDistanceMiles
+        } else {
+            null
+        }
+}

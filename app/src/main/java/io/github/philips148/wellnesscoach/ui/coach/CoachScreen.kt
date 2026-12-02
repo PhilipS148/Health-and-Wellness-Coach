@@ -1,15 +1,22 @@
 package io.github.philips148.wellnesscoach.ui.coach
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 // Displays the AI Coach conversation and lets the user ask questions.
@@ -22,42 +29,25 @@ fun CoachScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Remember where the user is scrolling in the conversation.
     val listState = rememberLazyListState()
 
-    // Automatically show the newest message when the conversation changes.
+    // Automatically scroll to the newest message.
     LaunchedEffect(uiState.messages.size, uiState.isLoading) {
-        val lastItem = if (uiState.messages.isEmpty()) {
-            0
-        } else {
-            uiState.messages.lastIndex + if (uiState.isLoading) 1 else 0
-        }
+        val messageCount = uiState.messages.size.coerceAtLeast(1)
+        val loadingCount = if (uiState.isLoading) 1 else 0
 
-        listState.animateScrollToItem(lastItem)
+        listState.animateScrollToItem(
+            messageCount + loadingCount - 1
+        )
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .imePadding()
     ) {
-        // Simple heading for the AI Coach screen.
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Text(
-                text = "AI Coach",
-                style = MaterialTheme.typography.headlineSmall
-            )
-
-            Text(
-                text = "Ask questions about your wellness and goals.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        HorizontalDivider()
+        CoachHeader()
 
         // Display the conversation in a scrollable list.
         LazyColumn(
@@ -66,124 +56,328 @@ fun CoachScreen(
                 .weight(1f)
                 .fillMaxWidth(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Show instructions before the first message is sent.
             if (uiState.messages.isEmpty()) {
                 item {
-                    Text(
-                        text = "Ask me about your hydration, sleep, " +
+                    CoachMessageBubble(
+                        message = "Ask me about your hydration, sleep, " +
                                 "workouts, nutrition, or other wellness habits.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        isFromUser = false
                     )
                 }
             }
 
-            // Show user messages on the right and AI responses on the left.
+            // Display user messages and AI responses.
             items(uiState.messages) { message ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (message.isFromUser) {
-                        Arrangement.End
-                    } else {
-                        Arrangement.Start
-                    }
-                ) {
-                    Surface(
-                        modifier = Modifier.widthIn(max = 320.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (message.isFromUser) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        }
-                    ) {
-                        Text(
-                            text = message.text,
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (message.isFromUser) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                    }
-                }
+                CoachMessageBubble(
+                    message = message.text,
+                    isFromUser = message.isFromUser
+                )
             }
 
-            // Show a loading indicator while waiting for Cloudflare.
+            // Show a loading indicator while waiting for a response.
             if (uiState.isLoading) {
                 item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-
-                        Text("AI Coach is thinking...")
-                    }
+                    CoachLoadingIndicator()
                 }
             }
         }
 
         // Show errors and allow retrying a failed question.
-        if (uiState.errorMessage != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
+        uiState.errorMessage?.let { message ->
+            CoachErrorCard(
+                message = message,
+                canRetry = uiState.failedQuestion != null &&
+                        !uiState.isLoading,
+                onRetry = onRetry
+            )
+        }
+
+        CoachInput(
+            question = uiState.question,
+            isLoading = uiState.isLoading,
+            onQuestionChange = onQuestionChange,
+            onSend = onSend
+        )
+    }
+}
+
+// Fixed header matching the other main screens.
+@Composable
+private fun CoachHeader() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primary)
+            .heightIn(min = 72.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "AI Coach",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimary
+        )
+    }
+}
+
+// Display the icon beside AI responses.
+@Composable
+private fun CoachAvatar() {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .background(
+                color = MaterialTheme.colorScheme.primary.copy(
+                    alpha = 0.12f
+                ),
+                shape = CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.SmartToy,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+// Display user messages on the right and AI responses on the left.
+@Composable
+private fun CoachMessageBubble(
+    message: String,
+    isFromUser: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isFromUser) {
+            Arrangement.End
+        } else {
+            Arrangement.Start
+        },
+        verticalAlignment = Alignment.Top
+    ) {
+        if (isFromUser) {
+            Surface(
+                modifier = Modifier.widthIn(max = 300.dp),
+                shape = RoundedCornerShape(
+                    topStart = 20.dp,
+                    topEnd = 20.dp,
+                    bottomStart = 20.dp,
+                    bottomEnd = 6.dp
+                ),
+                color = MaterialTheme.colorScheme.primary
             ) {
                 Text(
-                    text = uiState.errorMessage,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    text = message,
+                    modifier = Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+        } else {
+            CoachAvatar()
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "AI Coach",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                if (uiState.failedQuestion != null) {
-                    TextButton(
-                        onClick = onRetry,
-                        enabled = !uiState.isLoading
-                    ) {
-                        Text("Retry")
-                    }
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = 6.dp,
+                        topEnd = 20.dp,
+                        bottomStart = 20.dp,
+                        bottomEnd = 20.dp
+                    ),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Text(
+                        text = message,
+                        modifier = Modifier.padding(14.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
+    }
+}
 
-        // The input area stays at the bottom of the screen.
+// Indicate that the coach is preparing a response.
+@Composable
+private fun CoachLoadingIndicator() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        CoachAvatar()
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp
+                )
+
+                Text(
+                    text = "AI Coach is thinking...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+// Display request errors and the existing retry action.
+@Composable
+private fun CoachErrorCard(
+    message: String,
+    canRetry: Boolean,
+    onRetry: () -> Unit
+) {
+    OutlinedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.error.copy(alpha = 0.3f)
+        )
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedTextField(
-                value = uiState.question,
-                onValueChange = onQuestionChange,
+            Text(
+                text = message,
                 modifier = Modifier.weight(1f),
-                placeholder = {
-                    Text("Ask a wellness question...")
-                },
-                maxLines = 4,
-                enabled = !uiState.isLoading
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer
             )
 
-            // Disable Send for empty questions or while loading.
-            Button(
-                onClick = onSend,
-                enabled = !uiState.isLoading &&
-                        uiState.question.isNotBlank() &&
-                        uiState.question.length <= 500
+            if (canRetry) {
+                TextButton(onClick = onRetry) {
+                    Text(
+                        text = "Retry",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Message input with the existing question length limit.
+@Composable
+private fun CoachInput(
+    question: String,
+    isLoading: Boolean,
+    onQuestionChange: (String) -> Unit,
+    onSend: () -> Unit
+) {
+    val characterLimit = 500
+    val exceedsLimit = question.length > characterLimit
+
+    val canSend = !isLoading &&
+            question.isNotBlank() &&
+            !exceedsLimit
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp
+    ) {
+        Column {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = 12.dp,
+                    vertical = 10.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text("Send")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = question,
+                        onValueChange = onQuestionChange,
+                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text("Ask a wellness question...")
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        maxLines = 4,
+                        enabled = !isLoading,
+                        isError = exceedsLimit
+                    )
+
+                    FilledIconButton(
+                        onClick = onSend,
+                        enabled = canSend,
+                        modifier = Modifier
+                            .padding(bottom = 4.dp)
+                            .size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send"
+                        )
+                    }
+                }
+
+                // Show how much of the allowed question length is used.
+                Text(
+                    text = "${question.length} / $characterLimit",
+                    modifier = Modifier.align(Alignment.End),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (exceedsLimit) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
             }
         }
     }

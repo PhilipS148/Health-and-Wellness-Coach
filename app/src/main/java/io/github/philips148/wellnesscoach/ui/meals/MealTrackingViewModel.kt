@@ -8,6 +8,9 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.time.LocalDate
+import io.github.philips148.wellnesscoach.data.user.UserRepository
+import kotlinx.coroutines.Job
 
 data class MealTrackingUiState(
     val selectedDate: String = currentDate(),
@@ -15,6 +18,7 @@ data class MealTrackingUiState(
     val calories: String = "",
     val meals: List<MealEntry> = emptyList(),
     val dailyCalories: Int = 0,
+    val calorieGoal: Int? = null,
     val editingMealId: String? = null,
     val editingCreatedAt: Long = 0L,
     val isLoading: Boolean = false,
@@ -29,7 +33,8 @@ private fun currentDate(): String {
 }
 
 class MealTrackingViewModel(
-    private val wellnessRepository: WellnessRepository
+    private val wellnessRepository: WellnessRepository,
+    private val userRepository: UserRepository
 ) : ViewModel() {
 
     var uiState = androidx.compose.runtime.mutableStateOf(
@@ -37,15 +42,43 @@ class MealTrackingViewModel(
     )
         private set
 
+    private var calorieGoalJob: Job? = null
+
     init {
         loadMeals()
     }
 
     fun onDateChange(value: String) {
-        uiState.value = uiState.value.copy(
+        val state = uiState.value
+
+        // Prevent date changes while loading or editing a meal.
+        if (state.isLoading || state.editingMealId != null) {
+            return
+        }
+
+        val date = runCatching {
+            LocalDate.parse(value)
+        }.getOrNull() ?: return
+
+        // Prevent selection of future dates.
+        if (date.isAfter(LocalDate.now())) {
+            return
+        }
+
+        if (value == state.selectedDate) {
+            return
+        }
+
+        // Clear the previous day's records before loading the new date.
+        uiState.value = state.copy(
             selectedDate = value,
+            meals = emptyList(),
+            dailyCalories = 0,
+            isLoading = true,
             errorMessage = null
         )
+
+        loadMeals()
     }
 
     fun onMealNameChange(value: String) {
@@ -65,6 +98,29 @@ class MealTrackingViewModel(
     fun loadMeals() {
         viewModelScope.launch {
             refreshMeals()
+        }
+
+        loadCalorieGoal()
+    }
+
+    // Retrieve the user's saved calorie goal independently of meal records.
+    private fun loadCalorieGoal() {
+        if (uiState.value.calorieGoal != null ||
+            calorieGoalJob?.isActive == true
+        ) {
+            return
+        }
+
+        calorieGoalJob = viewModelScope.launch {
+            val goal = userRepository
+                .getProfile()
+                .getOrNull()
+                ?.dailyCalorieGoal
+                ?.takeIf { it > 0 }
+
+            uiState.value = uiState.value.copy(
+                calorieGoal = goal
+            )
         }
     }
 

@@ -3,9 +3,11 @@ package io.github.philips148.wellnesscoach.ui.meals
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import io.github.philips148.wellnesscoach.data.wellness.WellnessRepository
+import io.github.philips148.wellnesscoach.data.user.UserRepository
 
 class MealTrackingViewModelFactory(
-    private val wellnessRepository: WellnessRepository
+    private val wellnessRepository: WellnessRepository,
+    private val userRepository: UserRepository
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -18,7 +20,8 @@ class MealTrackingViewModelFactory(
             )
         ) {
             return MealTrackingViewModel(
-                wellnessRepository
+                wellnessRepository,
+                userRepository
             ) as T
         }
 

@@ -17,6 +17,8 @@ import org.junit.Test
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import io.github.philips148.wellnesscoach.data.model.WorkoutSet
+import org.junit.Assert.assertFalse
 
 class DefaultSummaryRepositoryTest {
 
@@ -333,20 +335,265 @@ class DefaultSummaryRepositoryTest {
 
         assertEquals(800, summary.calories)
         assertEquals(48, summary.waterOz)
+
+        assertTrue(summary.hasMealRecords)
+        assertTrue(summary.hasWaterRecords)
+
         assertEquals(4000, summary.steps)
         assertEquals(7.5, summary.sleepHours!!, 0.001)
 
         assertEquals(2, summary.workoutCount)
         assertEquals(50, summary.workoutMinutes)
 
-        assertEquals(4, summary.stressLevel)
-        assertEquals(8, summary.mood)
-        assertEquals(7, summary.energyLevel)
+        assertEquals(4.0, summary.stressLevel)
+        assertEquals(8.0, summary.mood)
+        assertEquals(7.0, summary.energyLevel)
 
         assertEquals(0.4, summary.calorieProgress, 0.001)
         assertEquals(0.75, summary.waterProgress, 0.001)
         assertEquals(0.8, summary.stepProgress!!, 0.001)
         assertEquals(0.9375, summary.sleepProgress!!, 0.001)
+    }
+
+    @Test
+    fun dailySummary_averagesRecordedCheckInRatings() = runBlocking {
+        val date = "2026-11-14"
+
+        val wellnessRepository = FakeWellnessRepository(
+            checkIns = listOf(
+                CheckInEntry(
+                    id = "check1",
+                    date = date,
+                    mood = 8,
+                    stressLevel = 3,
+                    energyLevel = 7,
+                    createdAt = 100L
+                ),
+                CheckInEntry(
+                    id = "check2",
+                    date = date,
+                    mood = 7,
+                    stressLevel = 6,
+                    energyLevel = 5,
+                    createdAt = 200L
+                ),
+                CheckInEntry(
+                    id = "check3",
+                    date = date,
+                    mood = 9,
+                    createdAt = 300L
+                )
+            )
+        )
+
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = wellnessRepository,
+            stepRepository = FakeStepRepository(
+                totals = emptyList()
+            ),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val summary = repository
+            .getDailySummary(date)
+            .getOrThrow()
+
+        // Missing ratings should not count toward the averages.
+        assertEquals(8.0, summary.mood!!, 0.001)
+        assertEquals(4.5, summary.stressLevel!!, 0.001)
+        assertEquals(6.0, summary.energyLevel!!, 0.001)
+    }
+
+    @Test
+    fun dailySummary_calculatesActivityStatistics() = runBlocking {
+        val date = "2026-11-14"
+
+        // Simulate two strength exercises, a walk, and a run.
+        val wellnessRepository = FakeWellnessRepository(
+            workouts = listOf(
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "strength",
+                    exerciseName = "Bench press",
+                    sets = List(3) {
+                        WorkoutSet(repetitions = 10)
+                    }
+                ),
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "strength",
+                    exerciseName = "Squats",
+                    sets = List(4) {
+                        WorkoutSet(repetitions = 8)
+                    }
+                ),
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "walk",
+                    distanceMiles = 1.0,
+                    durationMinutes = 20
+                ),
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "run",
+                    distanceMiles = 2.0,
+                    durationMinutes = 15
+                )
+            )
+        )
+
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = wellnessRepository,
+            stepRepository = FakeStepRepository(),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val summary = repository
+            .getDailySummary(date)
+            .getOrThrow()
+
+        // Verify strength training totals.
+        assertEquals(2, summary.strengthExerciseCount)
+        assertEquals(7, summary.strengthSetCount)
+
+        // Verify combined walking and running totals.
+        assertEquals(2, summary.walkingRunningCount)
+        assertEquals(35, summary.walkingRunningMinutes)
+        assertEquals(
+            3.0,
+            summary.walkingRunningDistanceMiles!!,
+            0.001
+        )
+
+        // Verify separate walking statistics.
+        assertEquals(1, summary.walking.count)
+        assertEquals(20, summary.walking.durationMinutes)
+        assertEquals(1.0, summary.walking.distanceMiles!!, 0.001)
+        assertEquals(
+            20.0,
+            summary.walking.averagePaceMinutesPerMile!!,
+            0.001
+        )
+
+// Verify separate running statistics.
+        assertEquals(1, summary.running.count)
+        assertEquals(15, summary.running.durationMinutes)
+        assertEquals(2.0, summary.running.distanceMiles!!, 0.001)
+        assertEquals(
+            7.5,
+            summary.running.averagePaceMinutesPerMile!!,
+            0.001
+        )
+
+        // Preserve the existing workout totals.
+        assertEquals(4, summary.workoutCount)
+        assertEquals(35, summary.workoutMinutes)
+    }
+
+    @Test
+    fun dailySummary_calculatesWeightedRunningPace() = runBlocking {
+        val date = "2026-11-14"
+
+        val wellnessRepository = FakeWellnessRepository(
+            workouts = listOf(
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "run",
+                    distanceMiles = 2.0,
+                    durationMinutes = 18
+                ),
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "run",
+                    distanceMiles = 3.0,
+                    durationMinutes = 30
+                ),
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "run",
+                    distanceMiles = 1.0,
+                    durationMinutes = 12
+                ),
+                // Missing duration should exclude this run from pace.
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "run",
+                    distanceMiles = 2.0
+                ),
+                // Missing distance should exclude this run from pace.
+                WorkoutEntry(
+                    date = date,
+                    workoutType = "run",
+                    durationMinutes = 15
+                )
+            )
+        )
+
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = wellnessRepository,
+            stepRepository = FakeStepRepository(),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val summary = repository
+            .getDailySummary(date)
+            .getOrThrow()
+
+        // Include all recorded measurements in the activity totals.
+        assertEquals(5, summary.running.count)
+        assertEquals(75, summary.running.durationMinutes)
+        assertEquals(8.0, summary.running.distanceMiles!!, 0.001)
+
+        // Only complete records contribute to average pace.
+        assertEquals(60, summary.running.paceDurationMinutes)
+        assertEquals(6.0, summary.running.paceDistanceMiles, 0.001)
+        assertEquals(
+            10.0,
+            summary.running.averagePaceMinutesPerMile!!,
+            0.001
+        )
+    }
+
+    @Test
+    fun dailySummary_handlesMissingActivityRecords() = runBlocking {
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = FakeWellnessRepository(),
+            stepRepository = FakeStepRepository(),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val summary = repository
+            .getDailySummary("2026-11-14")
+            .getOrThrow()
+
+        // No meals or water have been recorded.
+        assertEquals(false, summary.hasMealRecords)
+        assertEquals(false, summary.hasWaterRecords)
+
+        // No strength exercises have been recorded.
+        assertEquals(0, summary.strengthExerciseCount)
+        assertEquals(0, summary.strengthSetCount)
+
+        // Missing walking and running measurements remain null.
+        assertEquals(0, summary.walkingRunningCount)
+        assertNull(summary.walkingRunningMinutes)
+        assertNull(summary.walkingRunningDistanceMiles)
+
+        // Missing walking records should not produce a pace.
+        assertEquals(0, summary.walking.count)
+        assertNull(summary.walking.durationMinutes)
+        assertNull(summary.walking.distanceMiles)
+        assertNull(summary.walking.averagePaceMinutesPerMile)
+
+// Missing running records should not produce a pace.
+        assertEquals(0, summary.running.count)
+        assertNull(summary.running.durationMinutes)
+        assertNull(summary.running.distanceMiles)
+        assertNull(summary.running.averagePaceMinutesPerMile)
     }
 
     @Test
@@ -515,6 +762,102 @@ class DefaultSummaryRepositoryTest {
 
         assertEquals(5000, first.steps)
         assertEquals(5000, second.steps)
+    }
+
+    @Test
+    fun monthlySummary_usesCorrectCalendarMonth() = runBlocking {
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = FakeWellnessRepository(),
+            stepRepository = FakeStepRepository(
+                totals = emptyList()
+            ),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val months = listOf(
+            Triple("2026-02-15", "2026-02-28", 28),
+            Triple("2024-02-15", "2024-02-29", 29),
+            Triple("2026-11-15", "2026-11-30", 30),
+            Triple("2026-12-15", "2026-12-31", 31)
+        )
+
+        // Verify month lengths, including leap years.
+        months.forEach { (date, expectedEnd, expectedDays) ->
+            val summary = repository
+                .getMonthlySummary(date)
+                .getOrThrow()
+
+            val expectedStart = date.take(7) + "-01"
+
+            assertEquals(expectedStart, summary.startDate)
+            assertEquals(expectedEnd, summary.endDate)
+            assertEquals(expectedDays, summary.days.size)
+
+            assertEquals(expectedStart, summary.days.first().date)
+            assertEquals(expectedEnd, summary.days.last().date)
+        }
+    }
+
+    @Test
+    fun monthlySummary_groupsRecordsByDate() = runBlocking {
+        val wellnessRepository = FakeWellnessRepository(
+            meals = listOf(
+                MealEntry(
+                    id = "meal1",
+                    date = "2026-11-05",
+                    calories = 500
+                ),
+                MealEntry(
+                    id = "meal2",
+                    date = "2026-11-05",
+                    calories = 700
+                ),
+                MealEntry(
+                    id = "meal3",
+                    date = "2026-11-20",
+                    calories = 800
+                ),
+                MealEntry(
+                    id = "meal4",
+                    date = "2026-10-31",
+                    calories = 900
+                )
+            )
+        )
+
+        val repository = DefaultSummaryRepository(
+            userRepository = FakeUserRepository(profile),
+            wellnessRepository = wellnessRepository,
+            stepRepository = FakeStepRepository(
+                totals = emptyList()
+            ),
+            getCurrentUserId = { profile.uid }
+        )
+
+        val summary = repository
+            .getMonthlySummary("2026-11-15")
+            .getOrThrow()
+
+        val fifth = summary.days.first {
+            it.date == "2026-11-05"
+        }
+
+        val twentieth = summary.days.first {
+            it.date == "2026-11-20"
+        }
+
+        val emptyDay = summary.days.first {
+            it.date == "2026-11-06"
+        }
+
+        assertEquals(1200, fifth.calories)
+        assertEquals(800, twentieth.calories)
+        assertEquals(2000, summary.days.sumOf { it.calories })
+
+        assertTrue(fifth.hasMealRecords)
+        assertTrue(twentieth.hasMealRecords)
+        assertFalse(emptyDay.hasMealRecords)
     }
 }
 

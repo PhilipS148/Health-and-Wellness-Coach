@@ -5,6 +5,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
+import io.github.philips148.wellnesscoach.data.model.SleepEntry
 
 class SleepValidatorTest {
 
@@ -111,5 +112,98 @@ class SleepValidatorTest {
     @Test
     fun dateError_wrongFormat_returnsError() {
         assertNotNull(SleepValidator.dateError("11/05/2026", today))
+    }
+
+    // Daily sleep total validation
+
+    @Test
+    fun dailyTotalError_multipleEntriesWithinLimit_isValid() {
+        val entries = listOf(
+            SleepEntry(id = "1", date = today.toString(), hoursSlept = 8.0)
+        )
+
+        val proposed = SleepEntry(
+            date = today.toString(),
+            hoursSlept = 0.5
+        )
+
+        assertNull(SleepValidator.dailyTotalError(entries, proposed))
+    }
+
+    @Test
+    fun dailyTotalError_exactly24Hours_isValid() {
+        val entries = listOf(
+            SleepEntry(id = "1", date = today.toString(), hoursSlept = 20.0)
+        )
+
+        val proposed = SleepEntry(
+            date = today.toString(),
+            hoursSlept = 4.0
+        )
+
+        assertNull(SleepValidator.dailyTotalError(entries, proposed))
+    }
+
+    @Test
+    fun dailyTotalError_over24Hours_returnsError() {
+        val entries = listOf(
+            SleepEntry(id = "1", date = today.toString(), hoursSlept = 20.0)
+        )
+
+        val proposed = SleepEntry(
+            date = today.toString(),
+            hoursSlept = 4.0 + 1.0 / 60.0
+        )
+
+        assertNotNull(SleepValidator.dailyTotalError(entries, proposed))
+    }
+
+    @Test
+    fun dailyTotalError_editExcludesOriginalEntry() {
+        val entries = listOf(
+            SleepEntry(id = "1", date = today.toString(), hoursSlept = 10.0),
+            SleepEntry(id = "2", date = today.toString(), hoursSlept = 10.0)
+        )
+
+        val proposed = entries[0].copy(hoursSlept = 14.0)
+
+        assertNull(SleepValidator.dailyTotalError(entries, proposed))
+    }
+
+    @Test
+    fun dailyTotalError_editExceedingLimit_returnsError() {
+        val entries = listOf(
+            SleepEntry(id = "1", date = today.toString(), hoursSlept = 10.0),
+            SleepEntry(id = "2", date = today.toString(), hoursSlept = 10.0)
+        )
+
+        val proposed = entries[0].copy(hoursSlept = 15.0)
+
+        assertNotNull(SleepValidator.dailyTotalError(entries, proposed))
+    }
+
+    @Test
+    fun dailyTotalError_otherDatesAreExcluded() {
+        val entries = listOf(
+            SleepEntry(
+                id = "1",
+                date = today.minusDays(1).toString(),
+                hoursSlept = 24.0
+            )
+        )
+
+        val proposed = SleepEntry(
+            date = today.toString(),
+            hoursSlept = 8.0
+        )
+
+        assertNull(SleepValidator.dailyTotalError(entries, proposed))
+    }
+
+    @Test
+    fun durationError_extremelyLargeHours_returnsError() {
+        assertNotNull(
+            SleepValidator.durationError(Int.MAX_VALUE.toString(), "0")
+        )
     }
 }
