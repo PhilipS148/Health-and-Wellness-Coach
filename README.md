@@ -12,7 +12,7 @@ Health and Wellness Coach is an Android application developed for the CPSC 491 c
 - **Steps:** Automatically track daily steps using a compatible Android device and view saved daily totals.
 - **Sleep and daily check-ins:** Record sleep duration and rate stress, mood, and energy.
 - **Progress:** Review daily, weekly, and monthly reports with charts, goal progress, and activity statistics.
-- **AI Coach:** Ask wellness-related questions and receive guidance based on recent recorded data and personal goals.
+- **AI Coach:** Ask wellness-related questions, analyze recent and historical wellness records for up to 31 days at a time, and receive personalized recommendations based on recorded habits and goals.
 - **Reminders:** Configure daily hydration, workout, and check-in notifications.
 
 ## Technologies and Architecture
@@ -29,7 +29,7 @@ Health and Wellness Coach is an Android application developed for the CPSC 491 c
 
 The Android application separates its interface, application logic, and data access using a ViewModel and repository architecture. Compose screens display state from ViewModels, which use repositories to access Firebase and Android services. The shared `AppContainer` provides dependencies throughout the application.
 
-The AI Coach communicates with a separate Cloudflare Worker using an authenticated HTTPS request. The Worker verifies the Firebase ID token, retrieves the signed-in user's relevant wellness records, builds a seven-day context, and returns an AI-generated response.
+The AI Coach communicates with a separate Cloudflare Worker using an authenticated HTTPS request. The Worker verifies the Firebase ID token, retrieves the signed-in user's relevant wellness records, builds a context of up to 31 days (seven days by default), and returns an AI-generated response.
 
 ### Project Structure
 
@@ -114,7 +114,7 @@ Debug builds and unit tests have passed for the UI/UX redesign. Final end-to-end
 
 Firebase Authentication identifies users, and Firestore access is intended to be restricted to each user's own records by security rules. The AI backend verifies the user's Firebase token before retrieving account-specific data. Relevant wellness information is sent to Workers AI to generate responses; authentication credentials are not included in the model context.
 
-The AI Coach provides general wellness guidance, not medical diagnosis or treatment. Responses may be inaccurate. An internet connection is needed for cloud services. AI questions are processed independently, and conversation history is not permanently stored. Height and weight are stored as current profile measurements rather than a dated measurement history.
+The AI Coach provides general wellness guidance, not medical diagnosis or treatment. Responses may be inaccurate. An internet connection is needed for cloud services. Historical analysis is limited to 31 calendar days per request. AI questions are processed independently, and conversation history is not permanently stored. Height and weight are stored as current profile measurements rather than a dated measurement history.
 
 ## Team Members and Contributions
 
