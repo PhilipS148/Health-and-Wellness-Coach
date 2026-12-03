@@ -12,11 +12,18 @@ export class FirestoreReadError extends Error {
     }
 }
 
-// Read only the fields needed to calculate coaching summaries.
+// Retrieve the wellness fields needed for summaries and detailed analysis.
 const ENTRY_FIELDS = {
-    meals: ["date", "calories"],
+    meals: ["date", "mealName", "mealType", "calories", "mealTime"],
     water: ["date", "amountOz"],
-    workouts: ["date", "workoutType", "durationMinutes"],
+    workouts: [
+        "date",
+        "workoutType",
+        "exerciseName",
+        "sets",
+        "distanceMiles",
+        "durationMinutes",
+    ],
     sleep: ["date", "hoursSlept"],
     checkIns: ["date", "createdAt", "stressLevel", "mood", "energyLevel"],
     steps: ["date", "steps"],
@@ -115,6 +122,8 @@ export class FirestoreReader {
         // Request goals and category choices used by the coach.
         const fields = [
             "uid",
+            "heightCm",
+            "weightKg",
             "wellnessGoals",
             "selectedCategories",
             "dailyCalorieGoal",
@@ -145,8 +154,9 @@ export class FirestoreReader {
         const start = dateToMillis(startDate);
         const end = dateToMillis(endDate);
 
-        if (end < start || end - start > 6 * 86400000) {
-            throw new FirestoreReadError("Choose a date range of up to seven days.", 400);
+        // Allow historical analysis of up to 31 calendar days, inclusive.
+        if (end < start || end - start > 30 * 86400000) {
+            throw new FirestoreReadError("Choose a date range of up to 31 days.", 400);
         }
 
         if (!Object.hasOwn(ENTRY_FIELDS, collection)) {
