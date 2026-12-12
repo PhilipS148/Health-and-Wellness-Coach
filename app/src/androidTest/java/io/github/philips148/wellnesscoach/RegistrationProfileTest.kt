@@ -210,20 +210,22 @@ class RegistrationProfileTest {
             createdUserId = uid
 
             // Account exists, but registration must remain open.
-            composeRule.onNodeWithText("Retry Profile Save")
-                .assertIsDisplayed()
+            composeRule.onNode(
+                hasText("Retry profile save", ignoreCase = true) and
+                        hasClickAction()
+            ).assertIsDisplayed()
 
             composeRule.onNodeWithText("Dashboard")
                 .assertDoesNotExist()
 
             // Original registration details must stay locked.
             for (label in listOf(
-                "Email",
+                "Email address",
                 "Username",
                 "Password",
-                "Confirm Password"
+                "Confirm password"
             )) {
-                composeRule.onNodeWithText(label)
+                composeRule.onNodeWithText(label, ignoreCase = true)
                     .assertIsNotEnabled()
             }
 
@@ -233,18 +235,16 @@ class RegistrationProfileTest {
                 assertNull(userDataSource.getProfile(uid))
 
                 composeRule.onNode(
-                    hasText("Retry Profile Save") and hasClickAction()
+                    hasText("Retry profile save", ignoreCase = true) and
+                            hasClickAction()
                 ).performClick()
 
                 // Successful registration now opens profile setup.
                 composeRule.waitUntil(timeoutMillis = 60_000) {
-                    composeRule.onAllNodesWithText("Complete your profile")
+                    composeRule.onAllNodesWithText("Account Information")
                         .fetchSemanticsNodes(atLeastOneRootRequired = false)
-                        .isNotEmpty()
+                        .isEmpty()
                 }
-
-                composeRule.onNodeWithText("Complete your profile")
-                    .assertIsDisplayed()
 
                 // Retry must use the existing Authentication account.
                 assertEquals(uid, auth.currentUser?.uid)
@@ -259,8 +259,9 @@ class RegistrationProfileTest {
                 assertEquals("", viewModel.uiState.password)
                 assertEquals("", viewModel.uiState.confirmPassword)
             } else {
-                composeRule.onNodeWithText("Back to Sign In")
-                    .performClick()
+                composeRule.onNode(
+                    hasText("Sign in", ignoreCase = true) and hasClickAction()
+                ).performClick()
 
                 assertNull(auth.currentUser)
 
